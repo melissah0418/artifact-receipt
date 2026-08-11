@@ -1,0 +1,86 @@
+name: Artifact Receipt
+description: Generate SHA-256 receipt.json and receipt.md for release artifacts (no signing).
+author: artifact-receipt contributors
+
+inputs:
+  paths:
+    description: >
+      Newline- or comma-separated file or directory paths to hash.
+      Directories are walked recursively for regular files.
+    required: true
+  root:
+    description: Root directory used to compute relative paths in the receipt (default: github.workspace).
+    required: false
+    default: ${{ github.workspace }}
+  out-dir:
+    description: Directory where receipt files are written.
+    required: false
+    default: .
+  name:
+    description: Base filename for outputs (produces <name>.json and <name>.md).
+    required: false
+    default: receipt
+  format:
+    description: Output format — json, md, or both.
+    required: false
+    default: both
+  created-at:
+    description: Optional ISO-8601 timestamp for deterministic receipts (omit for wall clock).
+    required: false
+    default: ""
+
+outputs:
+  json-path:
+    description: Absolute path to the written JSON receipt (empty if format=md only).
+    value: ${{ steps.generate.outputs.json-path }}
+  md-path:
+    description: Absolute path to the written Markdown receipt (empty if format=json only).
+    value: ${{ steps.generate.outputs.md-path }}
+  artifact-count:
+    description: Number of hashed artifacts in the receipt.
+    value: ${{ steps.generate.outputs.artifact-count }}
+
+runs:
+  using: composite
+  steps:
+    - name: Generate artifact receipt
+      id: generate
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_ROOT: ${{ inputs.root }}
+        INPUT_OUT_DIR: ${{ inputs.out-dir }}
+        INPUT_NAME: ${{ inputs.name }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_CREATED_AT: ${{ inputs.created-at }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        CLI="$ACTION_PATH/dist/src/cli.js"
+        if [[ ! -f "$CLI" ]]; then
+          echo "Missing $CLI — run npm ci && npm run build in the action checkout first." >&2
+          exit 1
+        fi
+
+        # Normalize newlines/commas into argv paths
+        mapfile -t PATH_ARGS < <(printf '%s' "$INPUT_PATHS" | tr ',\n' '\n' | sed '/^[[:space:]]*$/d')
+
+        ARGS=(generate --root "$INPUT_ROOT" --out-dir "$INPUT_OUT_DIR" --name "$INPUT_NAME" --format "$INPUT_FORMAT")
+        if [[ -n "${INPUT_CREATED_AT}" ]]; then
+          ARGS+=(--created-at "$INPUT_CREATED_AT")
+        fi
+        ARGS+=(-- "${PATH_ARGS[@]}")
+
+        OUT="$(node "$CLI" "${ARGS[@]}")"
+        echo "$OUT"
+
+        JSON_PATH="$(printf '%s\n' "$OUT" | sed -n 's/^json: //p' | head -n1)"
+        MD_PATH="$(printf '%s\n' "$OUT" | sed -n 's/^md: //p' | head -n1)"
+        COUNT="$(printf '%s\n' "$OUT" | sed -n 's/^artifacts: //p' | head -n1)"
+
+        {
+          echo "json-path=${JSON_PATH}"
+          echo "md-path=${MD_PATH}"
+          echo "artifact-count=${COUNT:-0}"
+        } >> "$GITHUB_OUTPUT"

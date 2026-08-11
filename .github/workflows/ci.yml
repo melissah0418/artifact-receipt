@@ -1,0 +1,38 @@
+# Artifact Receipt CI
+
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: CLI help
+        run: node dist/src/cli.js --help
+      - name: Fixture demo
+        shell: bash
+        run: |
+          node dist/src/cli.js generate --created-at 2026-01-01T00:00:00.000Z --out-dir ./out --name demo --root ./fixtures/sample-artifacts -- ./fixtures/sample-artifacts
+          test -f ./out/demo.json
+          test -f ./out/demo.md
+          node dist/src/cli.js verify --root ./fixtures/sample-artifacts ./out/demo.json

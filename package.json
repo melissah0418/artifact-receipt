@@ -1,0 +1,51 @@
+{
+  "name": "artifact-receipt",
+  "version": "0.1.0",
+  "description": "Generate deterministic SHA-256 receipt.json and receipt.md for release artifacts (no signing in v0.1).",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "bin": {
+    "artifact-receipt": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test dist/test/receipt.test.js",
+    "start": "node dist/src/cli.js"
+  },
+  "keywords": [
+    "sha256",
+    "receipt",
+    "artifacts",
+    "release",
+    "checksum",
+    "cli",
+    "github-actions"
+  ],
+  "author": "artifact-receipt contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/melissah0418/artifact-receipt"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
